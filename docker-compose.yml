@@ -1,5 +1,8 @@
 x-airflow-common: &airflow-common
-  image: apache/airflow:2.10.5
+  image: weather-airflow:2.10.5
+  build:
+    context: .
+    dockerfile: Dockerfile
   user: "${AIRFLOW_UID:-50000}:0"
   environment:
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
@@ -10,7 +13,10 @@ x-airflow-common: &airflow-common
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "True"
     AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "False"
     POSTGRES_HOST: postgres
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     WEATHER_OUTPUT: /opt/airflow/data/weather.json
+    DBT_TARGET_PATH: /opt/airflow/dbt_target
+    DBT_LOG_PATH: /opt/airflow/dbt_logs
   volumes:
     - ./dags:/opt/airflow/dags:ro
     - airflow_logs:/opt/airflow/logs
@@ -18,6 +24,9 @@ x-airflow-common: &airflow-common
     - weather_data:/opt/airflow/data
     - ./api_request.py:/opt/airflow/api_request.py:ro
     - ./ingest.py:/opt/airflow/ingest.py:ro
+    - ./dbt:/opt/airflow/dbt:ro
+    - dbt_target:/opt/airflow/dbt_target
+    - dbt_logs:/opt/airflow/dbt_logs
     - ./.env:/opt/airflow/.env:ro
   depends_on:
     airflow-db:
@@ -75,8 +84,8 @@ services:
     command:
       - -c
       - |
-        mkdir -p /opt/airflow/data /opt/airflow/logs /opt/airflow/plugins &&
-        chown -R ${AIRFLOW_UID:-50000}:0 /opt/airflow/data /opt/airflow/logs /opt/airflow/plugins &&
+        mkdir -p /opt/airflow/data /opt/airflow/logs /opt/airflow/plugins /opt/airflow/dbt_target /opt/airflow/dbt_logs &&
+        chown -R ${AIRFLOW_UID:-50000}:0 /opt/airflow/data /opt/airflow/logs /opt/airflow/plugins /opt/airflow/dbt_target /opt/airflow/dbt_logs &&
         airflow db migrate &&
         if ! airflow users list | grep -q "${AIRFLOW_ADMIN_USERNAME}"; then
           airflow users create --username "${AIRFLOW_ADMIN_USERNAME}" --password "${AIRFLOW_ADMIN_PASSWORD}" --firstname Admin --lastname User --role Admin --email "${AIRFLOW_ADMIN_EMAIL}"
@@ -109,9 +118,22 @@ services:
       airflow-init:
         condition: service_completed_successfully
 
+  dbt:
+    image: ghcr.io/dbt-labs/dbt-postgres:1.8.latest
+    working_dir: /usr/app
+    volumes:
+      - ./dbt:/usr/app
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   airflow_postgres_data:
   airflow_logs:
   airflow_plugins:
   weather_data:
+  dbt_target:
+  dbt_logs:
