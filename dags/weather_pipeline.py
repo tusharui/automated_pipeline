@@ -2,10 +2,11 @@ from datetime import datetime
 
 from airflow import DAG
 from airflow.operators.bash import BashOperator
+from airflow.operators.trigger_dagrun import TriggerDagRunOperator
 
 with DAG(
     dag_id="weather_pipeline",
-    description="Fetch weather data and ingest it into Postgres",
+    description="Fetch, ingest, and transform weather data",
     start_date=datetime(2026, 1, 1),
     schedule=None,
     catchup=False,
@@ -22,4 +23,10 @@ with DAG(
         bash_command="python /opt/airflow/ingest.py --input /opt/airflow/data/weather.json",
     )
 
-    fetch_weather >> ingest_weather
+    run_dbt = TriggerDagRunOperator(
+        task_id="run_dbt",
+        trigger_dag_id="weather_dbt",
+        wait_for_completion=True,
+    )
+
+    fetch_weather >> ingest_weather >> run_dbt
