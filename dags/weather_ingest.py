@@ -8,6 +8,7 @@ with DAG(
     start_date=datetime(2026, 1, 1),
     schedule=None,
     catchup=False,
+    max_active_runs=1,
 ) as dag:
     BashOperator(
         task_id="ingest_weather",
