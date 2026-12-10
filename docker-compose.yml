@@ -1,9 +1,17 @@
 x-superset-common: &superset-common
-  image: apache/superset:4.1.2
+  image: weather-superset:4.1.2
+  build:
+    context: .
+    dockerfile: Dockerfile.superset
   environment:
     SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
+    SUPERSET_ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME}
+    SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD}
+    WEATHER_READONLY_USER: ${WEATHER_READONLY_USER}
+    WEATHER_READONLY_PASSWORD: ${WEATHER_READONLY_PASSWORD}
   volumes:
     - superset_data:/app/superset_home
+    - ./superset_bootstrap.py:/app/superset_bootstrap.py:ro
 
 x-airflow-common: &airflow-common
   image: weather-airflow:2.10.5
@@ -47,6 +55,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      WEATHER_READONLY_USER: ${WEATHER_READONLY_USER}
+      WEATHER_READONLY_PASSWORD: ${WEATHER_READONLY_PASSWORD}
       TZ: UTC
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
@@ -156,6 +166,15 @@ services:
     depends_on:
       superset-init:
         condition: service_completed_successfully
+
+  superset-bootstrap:
+    <<: *superset-common
+    entrypoint: python
+    command: /app/superset_bootstrap.py
+    restart: "no"
+    depends_on:
+      superset:
+        condition: service_started
 
 volumes:
   postgres_data:
