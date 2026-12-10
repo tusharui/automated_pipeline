@@ -8,6 +8,8 @@ data/
 logs/
 airflow.cfg
 airflow.db
+dbt/target/
+.user.yml
 *.log
 .DS_Store
 .idea/
