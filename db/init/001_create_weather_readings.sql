@@ -13,3 +13,6 @@ CREATE TABLE IF NOT EXISTS weather_readings (
 
 CREATE INDEX IF NOT EXISTS weather_readings_fetched_at_idx
     ON weather_readings (fetched_at DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS weather_readings_source_fetched_at_key
+    ON weather_readings (source, fetched_at);

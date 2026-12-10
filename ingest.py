@@ -20,10 +20,8 @@ INSERT INTO weather_readings (
     fetched_at, source, latitude, longitude, timezone,
     temperature_c, humidity_percent, wind_kmh, raw
 )
-SELECT %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb
-WHERE NOT EXISTS (
-    SELECT 1 FROM weather_readings WHERE fetched_at = %s
-)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
+ON CONFLICT (source, fetched_at) DO NOTHING
 RETURNING id
 """
 
@@ -75,7 +73,6 @@ def insert_record(payload: dict[str, Any], connection: Any) -> int | None:
         current.get("relative_humidity_2m"),
         current.get("wind_speed_10m"),
         json.dumps(payload["data"]),
-        fetched_at,
     )
     with connection:
         with connection.cursor() as cursor:
